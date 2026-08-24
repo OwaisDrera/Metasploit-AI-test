@@ -4,9 +4,15 @@
 
 **Created**: 2026-08-20
 
-**Status**: Draft
+**Status**: Reverse-engineered baseline
 
-**Input**: User description: "use the current project files to structure a non-technical spec.md to all features"
+**Input**: Reverse-engineered from the current Metasploit Web GUI codebase. This specification describes the behavior currently exposed by the product and the boundaries that must remain visible to users.
+
+## Product Scope
+
+The product is a local web interface for an authorized Metasploit environment. It gives a user one workspace to connect to Metasploit, browse and run modules, manage jobs and sessions, inspect database records, prepare payloads and listeners, manage plugins, use a console, configure defaults, and request guided assistance. The interface also reports when live access is unavailable, because most operational views depend on an active connection.
+
+The current workspace includes these user areas: connection, assistant, modules and module execution, jobs, sessions, database records, payloads, listeners, plugins, console, and settings. The assistant can use current Metasploit context when connected and can also provide workspace-oriented help, including reading or changing permitted text files and running bounded commands. These capabilities remain subject to explicit user intent and authorized local use.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -117,6 +123,13 @@ A user needs guidance that helps them choose the right tool, refine a plan, and 
 - **FR-011**: The system MUST present users with guidance that helps connect broader goals to specific actions and next steps.
 - **FR-012**: The system MUST communicate task failures, connection issues, and invalid states in a way users can understand and act on.
 - **FR-013**: The system MUST support secure handling of sensitive operational data and preserve the intended boundaries of authorized access.
+- **FR-014**: The system MUST allow users to inspect, create, switch, and remove database workspaces and review hosts, services, vulnerabilities, credentials, and collected loot when the connected environment permits it.
+- **FR-015**: The system MUST allow users to view, load, and unload available plugins and to create or inspect listener configuration.
+- **FR-016**: The system MUST provide an interactive console for creating, reading, writing to, and closing console instances.
+- **FR-017**: The system MUST allow users to request payload generation or encoding and show the resulting metadata or error without implying that binary output is safe to share.
+- **FR-018**: The system MUST make the assistant's recommendations, tool activity, and workspace file changes visible so the user can review what occurred.
+- **FR-019**: The system MUST keep the service bound to local access by default and require an explicit connection before exposing live Metasploit operations.
+- **FR-020**: The system MUST store connection defaults and assistant preferences locally while masking saved API keys in the user interface.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -128,6 +141,9 @@ A user needs guidance that helps them choose the right tool, refine a plan, and 
 - **Environment Record**: Represents hosts, services, findings, and related data collected from the environment.
 - **User Preference**: Represents saved defaults or personal settings that influence how the tool behaves for the user.
 - **Assistant Recommendation**: Represents guidance produced to help the user decide on the most appropriate next action.
+- **Console**: Represents an interactive command interface whose output and lifecycle can be inspected by the user.
+- **Plugin**: Represents a Metasploit extension that can be listed, loaded, or unloaded.
+- **Workspace**: Represents the selected database context used for environment records.
 
 ## Success Criteria *(mandatory)*
 
@@ -140,6 +156,8 @@ A user needs guidance that helps them choose the right tool, refine a plan, and 
 - **SC-005**: Users can complete a recurring task using saved preferences in a way that reduces repeated decision-making and reentry of settings.
 - **SC-006**: Users can review environment data and associated actions with enough clarity to make informed next-step decisions in routine operational planning.
 - **SC-007**: The system provides clear feedback for errors and invalid states so users can recover quickly without confusion.
+- **SC-008**: Every primary area listed in Product Scope is reachable from the main workspace and presents either current data or a clear unavailable/error state.
+- **SC-009**: A user can review assistant tool activity and file-change summaries after an assistant request, including failures and blocked operations.
 
 ## Assumptions
 
@@ -148,3 +166,5 @@ A user needs guidance that helps them choose the right tool, refine a plan, and 
 - Users may have different levels of familiarity with the tools, so the experience should remain understandable for both new and experienced operators.
 - The system is intended for controlled internal or lab use, not open public deployment.
 - Recommended guidance should support the user’s decision-making without replacing the user’s operational judgment.
+- The current product is a single-user local bridge; multi-user identity, remote tenancy, and shared server-side project storage are outside this feature scope.
+- Metasploit RPC availability and permissions determine which live records, modules, plugins, sessions, and operations can be shown.
