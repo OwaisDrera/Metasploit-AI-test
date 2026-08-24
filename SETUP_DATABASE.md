@@ -93,6 +93,12 @@ msfrpcd -U msf -P yourpassword -a 127.0.0.1 -p 55553
 
 The project defaults to SSL enabled. If you start the daemon without SSL, disable **Use SSL** on the GUI Connect page or set the corresponding setting before connecting.
 
+If you use the RPC plugin from inside `msfconsole` instead of `msfrpcd`, the plugin name is `msgrpc`:
+
+```text
+load msgrpc ServerHost=127.0.0.1 ServerPort=55553 User=msf Pass=yourpassword
+```
+
 Verify that the RPC port is listening:
 
 ```powershell

@@ -34,11 +34,11 @@ C:\metasploit-framework\bin\msfrpcd.bat -U msf -P yourpassword -a 127.0.0.1 -p 5
 
 ### Option B: From inside `msfconsole`
 
-If `msfrpcd.bat` gives errors on Windows, open `msfconsole` and load the RPC plugin directly:
+If `msfrpcd.bat` gives errors on Windows, open `msfconsole` and load the `msgrpc` RPC plugin directly:
 
 ```text
 msfconsole
-msf6 > load msfrpc ServerHost=127.0.0.1 ServerPort=55553 User=msf Pass=yourpassword
+msf6 > load msgrpc ServerHost=127.0.0.1 ServerPort=55553 User=msf Pass=yourpassword
 ```
 
 ---
