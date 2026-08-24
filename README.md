@@ -66,7 +66,7 @@ If `TcpTestSucceeded` is `True` (or `ss`/`nc` shows `LISTEN`/open), the RPC serv
 ## Start the GUI
 
 ```bash
-cd msf-gui
+cd <PROJECT_ROOT>
 npm install
 npm run dev
 ```
