@@ -6,7 +6,11 @@ Browser UI for Metasploit Framework. A Node/TypeScript API bridge talks to `msfr
 
 1. Metasploit Framework installed/runnable from `../metasploit-framework-master`
 2. Node.js 18+ and npm
-3. (Optional) `msfdb init` if you want Database pages populated
+3. (Optional) A configured Metasploit database for the Database pages. See [SETUP_DATABASE.md](SETUP_DATABASE.md).
+
+## Database setup
+
+The GUI accesses database records through Metasploit RPC; it does not connect directly to PostgreSQL. For the complete step-by-step instructions on how to set up the database, create a workspace, start `msfrpcd`, and connect the project, see the [SETUP_DATABASE.md database setup guide](SETUP_DATABASE.md) before starting the RPC daemon.
 
 ## Start Metasploit RPC Daemon
 

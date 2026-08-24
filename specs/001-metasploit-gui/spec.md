@@ -4,167 +4,148 @@
 
 **Created**: 2026-08-20
 
-**Status**: Reverse-engineered baseline
+**Updated**: 2026-08-24
 
-**Input**: Reverse-engineered from the current Metasploit Web GUI codebase. This specification describes the behavior currently exposed by the product and the boundaries that must remain visible to users.
+**Status**: Reverse-engineered implementation baseline
+
+**Source of truth**: The current files under `client/src` and `server/src`. This document records existing behavior and implementation contracts; it does not propose a new product.
 
 ## Product Scope
 
-The product is a local web interface for an authorized Metasploit environment. It gives a user one workspace to connect to Metasploit, browse and run modules, manage jobs and sessions, inspect database records, prepare payloads and listeners, manage plugins, use a console, configure defaults, and request guided assistance. The interface also reports when live access is unavailable, because most operational views depend on an active connection.
+The product is a single-user local browser application and HTTP bridge for an authorized Metasploit RPC service. Vite serves the client during development; Express serves the built client in production. The bridge listens on `127.0.0.1` and forwards live requests to one process-global authenticated RPC client.
 
-The current workspace includes these user areas: connection, assistant, modules and module execution, jobs, sessions, database records, payloads, listeners, plugins, console, and settings. The assistant can use current Metasploit context when connected and can also provide workspace-oriented help, including reading or changing permitted text files and running bounded commands. These capabilities remain subject to explicit user intent and authorized local use.
+The client exposes these routes:
 
-## User Scenarios & Testing *(mandatory)*
+| Browser path | Current behavior |
+|---|---|
+| `/` | Connect, disconnect, status, and cached `core.version` |
+| `/assistant` | AI chat, tool traces, actions, file-change summaries, browser speech, and Whisper fallback |
+| `/modules` | Search modules and open a selected module |
+| `/modules/run?type=...&name=...` | Load module info/options/payloads; check, execute, and poll results |
+| `/jobs` | List, inspect, refresh, and stop jobs |
+| `/sessions` | List, inspect, read/write, run commands, and stop sessions |
+| `/database` | Workspaces and hosts, services, vulnerabilities, credentials, and loot |
+| `/payloads` | Generate and encode payloads |
+| `/listeners` | Start `multi/handler` and inspect/set global listener values |
+| `/plugins` | List, load, and unload loaded plugins |
+| `/console` | Create and use an embedded console, with cleanup on page exit |
+| `/settings` | Edit local Metasploit, listener, and AI defaults |
 
-### User Story 1 - Connect to a live Metasploit environment (Priority: P1)
+The UI remains navigable while disconnected. Operational pages show an unavailable/error state and protected API calls return HTTP 401 until a connection exists. AI chat requires an enabled assistant and API key. Workspace coding/planning tools can run without MSF; MSF-specific assistant tools require a connection.
 
-A user with valid access needs to establish a secure connection to the active Metasploit environment before beginning any operational work. Once the connection is confirmed, the user can verify that the environment is available and start using the available functions with confidence.
+## User Scenarios & Testing
 
-**Why this priority**: This is the foundation of the experience. Without a reliable connection, no other workflow can proceed.
+### User Story 1 - Connect to Metasploit
 
-**Independent Test**: A user can enter the required connection details, confirm the environment is reachable, and proceed without additional setup or manual troubleshooting.
+A user enters host, port, SSL, username, and password on the Connect page. The server authenticates through `auth.login`, retrieves `core.version`, shows the connected endpoint and version, and makes protected workflows usable. Invalid credentials or missing username/password produce an error while remaining disconnected.
 
-**Acceptance Scenarios**:
+**Independent Test**: Submit invalid details, confirm an error, then connect to an authorized `msfrpcd` instance and confirm status/version.
 
-1. **Given** the user has valid environment access details, **When** they connect to the environment, **Then** the system confirms the connection and shows the environment status.
-2. **Given** the user enters incorrect or incomplete details, **When** they attempt to connect, **Then** the system clearly indicates the connection failed and tells them what to correct.
-3. **Given** the environment is reachable, **When** the user verifies the connection, **Then** the system makes the available operational tools accessible.
+### User Story 2 - Find and run modules
 
----
+A connected user searches with a Metasploit query, opens a result, sees module information and options, chooses a compatible payload when supported, and invokes check or execute. A returned UUID can be polled for results.
 
-### User Story 2 - Explore and run operational tasks from a single workspace (Priority: P1)
+**Independent Test**: Search, open, inspect, check or execute, and display the returned result or error.
 
-A user needs a simple way to review available modules, choose the right task, and monitor execution progress from a single place. They should be able to prepare a task, run it, and review results without switching between disconnected tools or manual command interfaces.
+### User Story 3 - Manage jobs, sessions, consoles, and artifacts
 
-**Why this priority**: This is the primary value of the product—bringing operational workflows into one accessible interface for repeatable decision-making and task execution.
+A connected user lists and stops jobs, lists and interacts with sessions, creates and uses a console, generates or encodes payloads, starts a handler, and loads or unloads plugins. Stale or ended resources show the returned error rather than fabricated state.
 
-**Independent Test**: A user can locate a task, review its details, execute it, and monitor its progress until completion.
+**Independent Test**: Exercise each live workflow against an authorized RPC service and verify result/error rendering.
 
-**Acceptance Scenarios**:
+### User Story 4 - Inspect database data and save defaults
 
-1. **Given** the user is connected, **When** they browse available modules and tools, **Then** they can identify the correct task for their objective.
-2. **Given** a task is selected, **When** the user reviews its options and runs it, **Then** the system records the task, starts execution, and shows its progress.
-3. **Given** a task is running, **When** the user checks its status, **Then** they can see whether it is active, completed, or stopped.
-4. **Given** a task finishes, **When** the user reviews the output, **Then** they can understand the result and decide on the next step.
+A connected user lists, creates, selects, and deletes database workspaces and queries hosts, services, vulnerabilities, credentials, and loot. The user can save MSF connection defaults, listener defaults, and AI settings to the local settings file.
 
----
+**Independent Test**: Save settings, reload them, and query each database area when permitted by MSF.
 
-### User Story 3 - Manage active work, sessions, and generated artifacts (Priority: P1)
+### User Story 5 - Use the assistant
 
-A user needs to manage active jobs, see live sessions, and keep track of generated payloads, listeners, and output. This helps them coordinate multiple actions at once while staying aware of what is active, what has completed, and what still requires attention.
+A user with AI configured submits text or voice. The assistant can search modules, inspect module options, plan or generate payloads, read/list/edit/write/delete permitted workspace text files, and run bounded commands. The UI shows the response, suggested links, tool trace, and file-change summaries.
 
-**Why this priority**: Modern operations often involve multiple parallel tasks, so visibility and control across in-flight work are essential.
+**Independent Test**: Verify configured, disabled, missing-key, provider-error, blocked-operation, and successful tool scenarios.
 
-**Independent Test**: A user can view active work, manage execution, and review generated output without losing context across tasks.
+## Functional Requirements
 
-**Acceptance Scenarios**:
+- **FR-001**: The system MUST expose the browser routes listed in Product Scope and redirect unknown routes to `/`.
+- **FR-002**: The system MUST bind the server to `127.0.0.1` on `PORT` or port `3001`, and the Vite development server to `127.0.0.1:5173`.
+- **FR-003**: The system MUST provide health, status, connect, disconnect, version, settings, AI, module, job, session, database, payload, listener, plugin, and console HTTP routes described below.
+- **FR-004**: The system MUST reject protected API routes with HTTP 401 while the global RPC client is disconnected.
+- **FR-005**: The system MUST authenticate Metasploit using MessagePack RPC, retain the token in memory, cache `core.version`, reconnect once on an invalid-token error, and clear all connection state on disconnect.
+- **FR-006**: The system MUST never return the RPC password and MUST expose a saved AI key only as `********` with an `apiKeySet` boolean.
+- **FR-007**: The system MUST preserve live Metasploit data as the operational source of truth; it MUST NOT create an application database or operational cache.
+- **FR-008**: The system MUST support module search, metadata, information, options, compatible payloads, check, execute, and result lookup.
+- **FR-009**: The system MUST support job listing/info/stop and session listing/stop/read/write/run for shell, meterpreter, and interactive session types.
+- **FR-010**: The system MUST support database workspace and record operations, payload generation/encoding, listener handler/global operations, plugin operations, and console lifecycle operations.
+- **FR-011**: The system MUST support the assistant chat/transcription flows, tool activity reporting, action links, file-change reporting, and current workspace/shell safety policies.
+- **FR-012**: The system MUST report RPC, provider, validation, timeout, stale-resource, unavailable-voice, blocked-path, blocked-command, and unsupported-file errors as visible error messages.
 
-1. **Given** multiple tasks are running, **When** the user opens the active work area, **Then** they can see each task and its state.
-2. **Given** a task is no longer needed, **When** the user stops it, **Then** the system updates its state and removes it from active work.
-3. **Given** a session is created, **When** the user opens it, **Then** they can interact with it and review its current status.
-4. **Given** a payload or listener is created, **When** the user reviews the generated output, **Then** they can understand how it was prepared and what next action is required.
+## Exact HTTP Contract
 
----
+All paths are relative to `/api`. JSON is used except transcription multipart upload. `GET /health`, `GET /status`, `POST /connect`, `POST /disconnect`, `/settings`, and `/ai` are available while disconnected. Every other route is protected by the connection gate.
 
-### User Story 4 - Review environment data and configure operational preferences (Priority: P2)
+| Method | Path | Request and current behavior |
+|---|---|---|
+| GET | `/health` | Returns `{ status: "ok", service: "msf-gui-bridge" }`. |
+| GET | `/status` | Returns `connected`, non-secret `connection`, and cached `version`. |
+| POST | `/connect` | Body `host`, `port`, `ssl`, `username`, `password`, optional `uri`; defaults `127.0.0.1`, `55553`, `true`, `/api/`. Calls `auth.login`, then `core.version`. |
+| POST | `/disconnect` | Clears token/config/version and returns `{ ok: true }`. |
+| GET | `/version` | Calls `core.version` while connected. |
+| GET/PUT | `/settings` | Reads or deep-merges local settings. A masked key is retained. |
+| GET | `/ai/status` | Returns enabled/configured state, model, base URL, transcription model, and public AI settings. |
+| POST | `/ai/chat` | Requires a non-empty `messages` array; returns message, actions, tool trace, file changes, and raw assistant data. |
+| POST | `/ai/transcribe` | Multipart field `audio`, maximum 25 MiB; calls configured `/audio/transcriptions`. |
+| GET | `/modules/search` | Query `q`; calls `module.search`. |
+| GET | `/modules/info`, `/modules/options`, `/modules/payloads` | Query `type` and `name`; compatibility applies to exploit/evasion. |
+| POST | `/modules/execute`, `/modules/check` | Body `type`, `name`, optional `options`. |
+| GET | `/modules/results/:uuid` | Calls `module.results`. |
+| GET | `/modules/meta/platforms`, `/architectures`, `/executable-formats`, `/encode-formats`, `/payload-list` | Calls module metadata; payload-list optionally accepts `arch`. |
+| GET/DELETE | `/jobs`, `/jobs/:jid` | Calls `job.list`, `job.info`, and `job.stop`. |
+| GET/DELETE/POST | `/sessions`, `/sessions/:sid`, `/sessions/:sid/read`, `/write`, `/run` | Dispatches to shell, meterpreter, or interactive RPC methods based on type. |
+| GET/POST/DELETE | `/db/workspaces`, `/db/workspace`, `/db/workspace/set`, `/db/workspace/:name` | Lists, creates, selects, and deletes workspaces. |
+| GET | `/db/hosts`, `/services`, `/vulns`, `/creds`, `/loots` | Optional `workspace` and numeric `limit`; returns live records. |
+| POST | `/payloads/generate` | Requires `payload`; supports format/options/encoder/iterations/badchars/datastore. Binary output is base64 encoded. |
+| POST | `/payloads/encode` | Requires `data` and `encoder`; accepts options. |
+| POST | `/listeners/handler` | Requires `lhost`; defaults payload `windows/x64/meterpreter/reverse_tcp`, port `4444`, and `ExitOnSession: false`. |
+| GET/POST | `/listeners/globals/:name`, `/listeners/globals` | Reads or sets global LHOST/LPORT values. |
+| GET/POST | `/plugins`, `/plugins/load`, `/plugins/unload` | Lists loaded plugins and loads/unloads a named plugin. |
+| GET/POST/DELETE | `/console`, `/console/:cid`, `/console/:cid/read`, `/console/:cid/write` | Creates, lists, reads, writes, and destroys consoles. |
 
-A user needs to understand the broader environment, including records, hosts, services, credentials, and operational settings. They also need a way to personalize defaults so repeated tasks are faster and more consistent.
+The browser fetch wrapper has an 8-second default timeout, 3-second status/settings timeout, 5-second disconnect timeout, 25-second connect timeout, and 180-second chat timeout. RPC requests have a 20-second transport timeout. Errors use `{ error: message }` and status 400, 401, 502, 504, or the valid RPC HTTP status where applicable.
 
-**Why this priority**: Data visibility and configuration improve accuracy, reduce manual effort, and support repeatable operations for recurring use cases.
+## Exact Terminal Contract
 
-**Independent Test**: A user can review current environment data and update operational defaults without leaving the tool.
+The server exposes `/ws/terminal`. It sends `{ type: "ready", message: "Send attach message to begin." }` on connection. The client sends `{ type: "attach", kind: "session" | "console", id, sessionType? }`, `{ type: "write", data }`, and `{ type: "detach" }`. The server sends `attached`, `data`, `error`, and `detached` messages. It polls reads every 400 ms. Console attachments use `console.read/write`; session attachments use the selected shell, meterpreter, or interactive read/write methods.
 
-**Acceptance Scenarios**:
+## Settings Data
 
-1. **Given** environment data exists, **When** the user opens the data views, **Then** they can review relevant records and identify the next area of focus.
-2. **Given** the user has standard operating preferences, **When** they update their defaults, **Then** future tasks use those preferences consistently.
-3. **Given** the user wants to keep a record of key settings, **When** they save those preferences, **Then** the system retains them for later sessions.
+The file is `~/.msf-gui/settings.json` and is created on demand. Defaults are:
 
----
+```json
+{
+  "msf": { "host": "127.0.0.1", "port": 55553, "ssl": true, "username": "msf", "uri": "/api/" },
+  "defaults": { "lhost": "127.0.0.1", "lport": 4444 },
+  "ai": { "enabled": true, "baseUrl": "https://api.openai.com/v1", "apiKey": "", "model": "gpt-4o-mini", "transcriptionModel": "whisper-1", "systemExtra": "" }
+}
+```
 
-### User Story 5 - Use guided assistance to improve decision-making and efficiency (Priority: P2)
+Updates deep-merge into these defaults. The UI edits all fields except the stored RPC URI; it submits `********` when retaining an existing key.
 
-A user needs guidance that helps them choose the right tool, refine a plan, and move from an objective to an actionable next step. The assistant should help interpret available options and turn a broad goal into a practical plan without replacing the user's judgment.
+## Assistant and Workspace Policy
 
-**Why this priority**: This feature improves speed and confidence, especially for complex planning and multi-step tasks.
+The assistant uses an OpenAI-compatible `/chat/completions` endpoint with temperature `0.2`, automatic tool selection, and at most 12 tool rounds. Its tools include module search/info/options/payload compatibility, payload planning/generation, defaults, directory listing, text file read/write/edit/delete, and bounded shell commands. MSF tools require a connection; workspace tools do not.
 
-**Independent Test**: A user can ask for help, review the recommendation, and apply it to the appropriate workflow.
+Workspace paths must remain under the resolved workspace root and cannot escape through `..` or symlinks. `node_modules`, `.git`, `dist`, `.cursor`, `__pycache__`, `.venv`, and `venv` are denied. Binary extensions and NUL-containing files are rejected. Reads are limited to 200 KiB; writes to 500 KiB. Shell commands use the workspace as the working directory, default to 30 seconds, cap at 120 seconds, truncate combined output to 32 KiB, and reject the existing destructive/download-to-shell deny patterns.
 
-**Acceptance Scenarios**:
+## Current Boundaries and Non-Goals
 
-1. **Given** an objective is defined, **When** the user asks for recommendations, **Then** the system suggests relevant actions or tool choices based on the current environment.
-2. **Given** the user wants to refine a plan, **When** they review the recommendation, **Then** they can decide whether to apply it to the next operational step.
-3. **Given** the user has configured the assistant, **When** they use it again, **Then** it responds using the saved preferences and current context.
-
----
-
-### Edge Cases
-
-- What happens when the user enters invalid connection details or the environment is unavailable?
-- How does the system handle tasks that take longer than expected or continue running in the background?
-- What happens when a user opens a session or generated output that has already ended or changed state?
-- How does the system handle a user who has partial access or limited visibility into certain data sets?
-- What happens when saved preferences are missing, outdated, or inconsistent with the current environment?
-
-## Requirements *(mandatory)*
-
-### Functional Requirements
-
-- **FR-001**: The system MUST allow users to establish a connection to a live Metasploit environment and confirm its availability.
-- **FR-002**: The system MUST show the current environment status clearly so users know whether they can continue with operational work.
-- **FR-003**: The system MUST provide a way to review available modules, resources, and operational tasks.
-- **FR-004**: The system MUST allow users to examine the options and parameters associated with a selected task before starting it.
-- **FR-005**: The system MUST let users start, monitor, and stop tasks while keeping clear records of progress and outcomes.
-- **FR-006**: The system MUST provide visibility into active work, including running jobs and current sessions.
-- **FR-007**: The system MUST support interaction with active sessions so users can continue work in progress.
-- **FR-008**: The system MUST allow users to generate and review payloads, listeners, and related operational artifacts.
-- **FR-009**: The system MUST support reviewing relevant environmental data, such as hosts, services, records, and related findings.
-- **FR-010**: The system MUST let users customize operational defaults and retain those preferences for future sessions.
-- **FR-011**: The system MUST present users with guidance that helps connect broader goals to specific actions and next steps.
-- **FR-012**: The system MUST communicate task failures, connection issues, and invalid states in a way users can understand and act on.
-- **FR-013**: The system MUST support secure handling of sensitive operational data and preserve the intended boundaries of authorized access.
-- **FR-014**: The system MUST allow users to inspect, create, switch, and remove database workspaces and review hosts, services, vulnerabilities, credentials, and collected loot when the connected environment permits it.
-- **FR-015**: The system MUST allow users to view, load, and unload available plugins and to create or inspect listener configuration.
-- **FR-016**: The system MUST provide an interactive console for creating, reading, writing to, and closing console instances.
-- **FR-017**: The system MUST allow users to request payload generation or encoding and show the resulting metadata or error without implying that binary output is safe to share.
-- **FR-018**: The system MUST make the assistant's recommendations, tool activity, and workspace file changes visible so the user can review what occurred.
-- **FR-019**: The system MUST keep the service bound to local access by default and require an explicit connection before exposing live Metasploit operations.
-- **FR-020**: The system MUST store connection defaults and assistant preferences locally while masking saved API keys in the user interface.
-
-### Key Entities *(include if feature involves data)*
-
-- **Environment Connection**: Represents the live operational environment the user is working with, including its current status and access state.
-- **Module or Task**: Represents an available capability, configuration, or action that a user can review and execute.
-- **Job**: Represents a task that is running, waiting, or completed, along with its current state and output.
-- **Session**: Represents an active interaction or result that the user can inspect and continue working with.
-- **Payload or Listener**: Represents a prepared artifact or service configuration intended to support a next operational step.
-- **Environment Record**: Represents hosts, services, findings, and related data collected from the environment.
-- **User Preference**: Represents saved defaults or personal settings that influence how the tool behaves for the user.
-- **Assistant Recommendation**: Represents guidance produced to help the user decide on the most appropriate next action.
-- **Console**: Represents an interactive command interface whose output and lifecycle can be inspected by the user.
-- **Plugin**: Represents a Metasploit extension that can be listed, loaded, or unloaded.
-- **Workspace**: Represents the selected database context used for environment records.
-
-## Success Criteria *(mandatory)*
-
-### Measurable Outcomes
-
-- **SC-001**: Users can establish a valid connection and confirm environment readiness in under 2 minutes for standard authorized use cases.
-- **SC-002**: Users can locate and start a primary task without needing to leave the system more than once in 90% of typical workflows.
-- **SC-003**: At least 90% of users successfully complete a core operational scenario on their first attempt without manual support.
-- **SC-004**: Active work and session status are visible to users within seconds of changes occurring.
-- **SC-005**: Users can complete a recurring task using saved preferences in a way that reduces repeated decision-making and reentry of settings.
-- **SC-006**: Users can review environment data and associated actions with enough clarity to make informed next-step decisions in routine operational planning.
-- **SC-007**: The system provides clear feedback for errors and invalid states so users can recover quickly without confusion.
-- **SC-008**: Every primary area listed in Product Scope is reachable from the main workspace and presents either current data or a clear unavailable/error state.
-- **SC-009**: A user can review assistant tool activity and file-change summaries after an assistant request, including failures and blocked operations.
+- There is no server-side user identity, multi-user tenancy, remote deployment model, application database, background job store, or independent browser connection state.
+- CORS currently uses `origin: true` despite local binding.
+- HTTPS RPC requests currently set `rejectUnauthorized: false`; certificate verification is not part of the current behavior.
+- No automated test runner exists. Verification is TypeScript compilation, Vite bundling, and manual authorized-environment validation.
 
 ## Assumptions
 
-- Users are operating in an authorized environment and have the required permissions to use the system.
-- The environment is expected to be available during normal working hours and to support standard operational workflows.
-- Users may have different levels of familiarity with the tools, so the experience should remain understandable for both new and experienced operators.
-- The system is intended for controlled internal or lab use, not open public deployment.
-- Recommended guidance should support the user’s decision-making without replacing the user’s operational judgment.
-- The current product is a single-user local bridge; multi-user identity, remote tenancy, and shared server-side project storage are outside this feature scope.
-- Metasploit RPC availability and permissions determine which live records, modules, plugins, sessions, and operations can be shown.
+- Users operate only against environments they are authorized to access.
+- Metasploit permissions determine which records, modules, plugins, sessions, and operations are available.
+- This document describes the current implementation, including its security-sensitive compatibility behaviors, rather than silently correcting them.
